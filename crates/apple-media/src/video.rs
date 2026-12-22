@@ -71,7 +71,10 @@ impl Decoder {
             }
             None => vt::dict(&[(k.pixel_format, &pixel)]),
         };
-        let session = Decompression::new(&format, Some(attributes.as_ref()))?;
+        let mut session = Decompression::new(&format, Some(attributes.as_ref()))?;
+        if size.is_some() {
+            session.set(k.decoder_pixel_transfer, averaging().as_ref())?;
+        }
         Ok(Self { session, format, timescale })
     }
 
@@ -126,6 +129,13 @@ pub const CAP_WINDOW_SECS: f64 = 4.0;
 /// stays just under the cap.
 const LIMIT_SHARE: f64 = 0.75;
 
+/// Pixel-transfer settings that scale pictures down by averaging pixels. VideoToolbox's default decimates (keeps every
+/// n-th pixel), which aliases.
+fn averaging() -> CFRetained<objc2_core_foundation::CFDictionary<objc2_core_foundation::CFString, objc2_core_foundation::CFType>> {
+    let k = keys();
+    vt::dict(&[(k.downsampling_mode, k.downsampling_average.as_ref())])
+}
+
 /// HEVC in hardware: no B-frames (decode order is presentation order), a keyframe whenever asked and at least
 /// every `max_key_secs`. Pictures of another size than the session's are scaled to it by VideoToolbox (in
 /// hardware; 1080 broadcasts to 720p, say).
@@ -156,6 +166,8 @@ impl Encoder {
         }
         session.set(k.max_key_interval, &CFNumber::new_f64(max_key_secs))?;
         session.set(k.expected_frame_rate, &CFNumber::new_f64(fps))?;
+        // Pictures of another size are scaled to the session's: averaged, not decimated.
+        session.set(k.encoder_pixel_transfer, averaging().as_ref())?;
         session.prepare();
         Ok(Self { session, hvcc: None, timescale })
     }
