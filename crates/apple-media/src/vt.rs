@@ -17,8 +17,9 @@ use objc2_video_toolbox::{
     VTCompressionOutputCallback, VTCompressionSession, VTDecodeFrameFlags, VTDecodeInfoFlags, VTDecompressionOutputCallback,
     VTDecompressionOutputCallbackRecord, VTDecompressionSession, VTEncodeInfoFlags, VTSessionSetProperty, kVTCompressionPropertyKey_AllowFrameReordering,
     kVTCompressionPropertyKey_AverageBitRate, kVTCompressionPropertyKey_DataRateLimits, kVTCompressionPropertyKey_ExpectedFrameRate,
-    kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, kVTCompressionPropertyKey_ProfileLevel, kVTCompressionPropertyKey_Quality,
-    kVTCompressionPropertyKey_RealTime, kVTEncodeFrameOptionKey_ForceKeyFrame, kVTProfileLevel_HEVC_Main_AutoLevel,
+    kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, kVTCompressionPropertyKey_PixelTransferProperties, kVTCompressionPropertyKey_ProfileLevel,
+    kVTCompressionPropertyKey_Quality, kVTCompressionPropertyKey_RealTime, kVTDecompressionPropertyKey_PixelTransferProperties, kVTDownsamplingMode_Average,
+    kVTEncodeFrameOptionKey_ForceKeyFrame, kVTPixelTransferPropertyKey_DownsamplingMode, kVTProfileLevel_HEVC_Main_AutoLevel,
     kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder,
 };
 use std::ffi::c_void;
@@ -56,6 +57,10 @@ pub struct Keys {
     pub max_key_interval: &'static CFString,
     pub expected_frame_rate: &'static CFString,
     pub force_key_frame: &'static CFString,
+    pub encoder_pixel_transfer: &'static CFString,
+    pub decoder_pixel_transfer: &'static CFString,
+    pub downsampling_mode: &'static CFString,
+    pub downsampling_average: &'static CFString,
 }
 
 pub fn keys() -> Keys {
@@ -76,6 +81,10 @@ pub fn keys() -> Keys {
             max_key_interval: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration,
             expected_frame_rate: kVTCompressionPropertyKey_ExpectedFrameRate,
             force_key_frame: kVTEncodeFrameOptionKey_ForceKeyFrame,
+            encoder_pixel_transfer: kVTCompressionPropertyKey_PixelTransferProperties,
+            decoder_pixel_transfer: kVTDecompressionPropertyKey_PixelTransferProperties,
+            downsampling_mode: kVTPixelTransferPropertyKey_DownsamplingMode,
+            downsampling_average: kVTDownsamplingMode_Average,
         }
     }
 }
@@ -301,6 +310,13 @@ impl Decompression {
         // which this struct keeps until after the session is invalidated.
         let st = unsafe { VTDecompressionSession::create(None, format, None, attributes, &record, NonNull::from(&mut out)) };
         Ok(Self { session: adopt(st, out, "video decoder")?, outbox, flags: VTDecodeFrameFlags(0) })
+    }
+
+    pub fn set(&mut self, key: &CFString, value: &CFType) -> Result<()> {
+        // SAFETY: a live session, key and value.
+        let st = unsafe { VTSessionSetProperty(&self.session, key, Some(value)) };
+        ensure!(st == 0, "decoder setting: OSStatus {st}");
+        Ok(())
     }
 
     /// Let `decode` return before the picture is decoded, so the decoder works through several at once (for
