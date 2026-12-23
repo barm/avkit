@@ -6,15 +6,17 @@
 use crate::outbox::{Outbox, sender};
 use crate::video::PixelBuffer;
 use anyhow::{Result, anyhow, ensure};
-use objc2_core_foundation::{CFArray, CFBoolean, CFData, CFDictionary, CFRetained, CFString, CFType};
+use objc2_core_foundation::{CFArray, CFBoolean, CFData, CFDictionary, CFMutableData, CFNumber, CFRetained, CFString, CFType};
+use objc2_core_graphics::CGImage;
 use objc2_core_media::{
     CMBlockBuffer, CMFormatDescription, CMSampleBuffer, CMSampleTimingInfo, CMTime, CMTimeFlags, CMVideoFormatDescriptionCreate,
     CMVideoFormatDescriptionCreateFromH264ParameterSets, CMVideoFormatDescriptionCreateFromHEVCParameterSets,
     kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms, kCMSampleAttachmentKey_NotSync,
 };
 use objc2_core_video::{CVImageBuffer, CVPixelBuffer, kCVPixelBufferHeightKey, kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey};
+use objc2_image_io::{CGImageDestination, kCGImageDestinationImageMaxPixelSize, kCGImageDestinationLossyCompressionQuality};
 use objc2_video_toolbox::{
-    VTCompressionOutputCallback, VTCompressionSession, VTDecodeFrameFlags, VTDecodeInfoFlags, VTDecompressionOutputCallback,
+    VTCompressionOutputCallback, VTCompressionSession, VTCreateCGImageFromCVPixelBuffer, VTDecodeFrameFlags, VTDecodeInfoFlags, VTDecompressionOutputCallback,
     VTDecompressionOutputCallbackRecord, VTDecompressionSession, VTEncodeInfoFlags, VTSessionSetProperty, kVTCompressionPropertyKey_AllowFrameReordering,
     kVTCompressionPropertyKey_AverageBitRate, kVTCompressionPropertyKey_DataRateLimits, kVTCompressionPropertyKey_ExpectedFrameRate,
     kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, kVTCompressionPropertyKey_PixelTransferProperties, kVTCompressionPropertyKey_ProfileLevel,
@@ -351,6 +353,28 @@ impl Drop for Decompression {
         // SAFETY: a live session; after this no callback runs, so the outbox may go.
         unsafe { self.session.invalidate() };
     }
+}
+
+/// A picture as a JPEG, scaled down so its longer side is at most `max_side`; its colours are converted from the ones it
+/// is tagged with.
+pub fn jpeg(picture: &CVPixelBuffer, max_side: u32, quality: f64) -> Result<Vec<u8>> {
+    let mut out: *mut CGImage = null_mut();
+    // SAFETY: a live picture, which the image keeps; no options; out-parameter.
+    let st = unsafe { VTCreateCGImageFromCVPixelBuffer(picture, None, NonNull::from(&mut out)) };
+    let image = adopt(st, out, "picture to image")?;
+    let data = CFMutableData::new(None, 0).ok_or_else(|| anyhow!("no memory for a JPEG"))?;
+    let (side, quality) = (CFNumber::new_i32(max_side.min(i32::MAX as u32) as i32), CFNumber::new_f64(quality));
+    // SAFETY: ImageIO's constant strings.
+    let (side_key, quality_key) = unsafe { (kCGImageDestinationImageMaxPixelSize, kCGImageDestinationLossyCompressionQuality) };
+    let properties = dict(&[(side_key, &side), (quality_key, &quality)]);
+    // SAFETY: live data that we alone hold, one image promised and one added, with properties of the documented types.
+    let written = unsafe {
+        let to = CGImageDestination::with_data(&data, &CFString::from_static_str("public.jpeg"), 1, None).ok_or_else(|| anyhow!("no JPEG encoder"))?;
+        to.add_image(&image, Some(properties.as_ref()));
+        to.finalize()
+    };
+    ensure!(written, "ImageIO wrote no JPEG");
+    Ok(data.to_vec())
 }
 
 /// What a compression session's callback sends: a frame, or why encoding failed.

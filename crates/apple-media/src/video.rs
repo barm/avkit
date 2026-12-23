@@ -28,6 +28,10 @@ impl PixelBuffer {
     pub fn size(&self) -> (usize, usize) {
         (CVPixelBufferGetWidth(&self.0), CVPixelBufferGetHeight(&self.0))
     }
+    /// The picture as a JPEG (`quality` 0.0–1.0), scaled down so its longer side is at most `max_side`.
+    pub fn jpeg(&self, max_side: u32, quality: f64) -> anyhow::Result<Vec<u8>> {
+        vt::jpeg(&self.0, max_side, quality)
+    }
 }
 
 /// A decoded picture and its presentation time (in the timescale it was given in).
