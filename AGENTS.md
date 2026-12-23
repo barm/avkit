@@ -9,4 +9,5 @@ projects, hosts or paths in code, docs or commit messages.
   frameworks lives only in `apple-media` (`vt.rs`, `at.rs`), `metal-deinterlace` and `apple-coreml`.
 - Test fixtures live in each crate's `tests/fixtures`.
 - Before committing: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
-- Land changes through squash-merged PRs. CI runs on GitHub's macOS runners (public repo).
+- Land changes through squash-merged PRs. GitHub checks only the formatting: clippy and the tests need a Mac, and
+  `scripts/check.sh` runs them before every push (once per clone: `git config core.hooksPath .githooks`). Say in the PR that they passed.
