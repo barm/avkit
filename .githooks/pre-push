@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Runs scripts/check.sh before anything is pushed (deleting a branch passes). Turn it on once per clone:
+#   git config core.hooksPath .githooks
+# SKIP_CHECKS=1 git push ... skips it: only for a push that changes no code.
+[ -n "${SKIP_CHECKS:-}" ] && exit 0
+while read -r _ local_sha _ _; do
+  if [ "$local_sha" != 0000000000000000000000000000000000000000 ]; then
+    exec "$(git rev-parse --show-toplevel)/scripts/check.sh"
+  fi
+done
+exit 0

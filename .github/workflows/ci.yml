@@ -1,5 +1,7 @@
 name: CI
 
+# What runs on Linux. Clippy and the tests need a Mac: scripts/check.sh runs them before every push.
+
 on:
   pull_request:
   push:
@@ -24,36 +26,3 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
       - run: cargo fmt --all --check
-
-  test:
-    name: tests
-    # apple-media, apple-coreml, metal-deinterlace, fmp4-scan and fmp4-shrink use Apple frameworks.
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
-          key: cargo-test-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-test-${{ runner.os }}-
-      - run: cargo test --locked --workspace
-
-  clippy:
-    name: clippy
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
-          key: cargo-clippy-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-clippy-${{ runner.os }}-
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
