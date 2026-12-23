@@ -9,6 +9,8 @@
 
 use anyhow::Context;
 use apple_media::analysis::{AacDecoder, HevcDecoder, Picture};
+use apple_media::video::Decoder;
+pub use apple_media::video::PixelBuffer;
 use fmp4::read::{self as mp4, Init, TrackKind};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -148,6 +150,27 @@ impl Scan {
     }
 }
 
+/// One picture of a recording: the one on screen at `at` seconds on the fragment's timeline, or the nearest the fragment
+/// has. The fragment starts with a key frame, as a segment does. Only what comes before the picture is decoded.
+pub fn still(init_segment: &[u8], f: &Fragment, at: f64) -> anyhow::Result<PixelBuffer> {
+    let init = mp4::parse_init(init_segment)?;
+    let v = init.track(|k| matches!(k, TrackKind::Hevc { .. })).context("no HEVC video track")?;
+    let TrackKind::Hevc { parameter_sets, nal_length_size, .. } = &v.kind else { unreachable!() };
+    let samples: Vec<_> = mp4::parse_fragments(&init, f.bytes)?.into_iter().filter(|s| s.track == v.id).collect();
+    let first = samples.iter().map(|s| s.pts).min().context("no pictures in the fragment")?;
+    let want = first + ((at - f.start) * f64::from(v.timescale)).round() as i64;
+    // On screen at `at`: the last one shown by then; before them all, the first.
+    let shown = samples.iter().map(|s| s.pts).filter(|&p| p <= want).max().unwrap_or(first);
+    let last = samples.iter().position(|s| s.pts == shown).unwrap_or(0);
+    let mut decoder = Decoder::hevc(parameter_sets, *nal_length_size, v.timescale, None)?;
+    let mut pictures = vec![];
+    for s in &samples[..=last] {
+        pictures.extend(decoder.decode(&f.bytes[s.offset..s.offset + s.size], s.dts, s.pts)?);
+    }
+    pictures.extend(decoder.flush());
+    pictures.into_iter().find(|p| p.pts == shown).map(|p| p.picture).context("the picture did not decode")
+}
+
 /// About this many bytes of fragments are decoded at a time by [`scan_file`].
 const BATCH: usize = 32 << 20;
 
@@ -226,6 +249,29 @@ mod tests {
         assert_eq!(c.0.len(), 3, "{:?}", c.0);
         assert!(c.0.iter().all(|x| x.1 == 16));
         assert!(c.0[0].2 > 0.2 && c.0[2].2 < 0.05, "{:?}", c.0);
+    }
+
+    #[test]
+    fn a_still_at_a_time() {
+        let of = |off: usize, len: usize, start: f64, at: f64| still(&MEDIA[..1433], &Fragment { bytes: &MEDIA[off..off + len], start }, at).unwrap();
+        let mean = |p: &PixelBuffer| {
+            let y = apple_media::analysis::luma(p, 48, 27).unwrap();
+            y.iter().map(|&v| f64::from(v)).sum::<f64>() / y.len() as f64
+        };
+        // The second fragment runs from 1.0 to 2.0 s: the test pattern, then black from 1.5 s.
+        assert!(mean(&of(59145, 31272, 1.001, 1.2)) > 40.0);
+        assert!(mean(&of(59145, 31272, 1.001, 1.9)) < 20.0);
+        assert!(mean(&of(59145, 31272, 1.001, 0.0)) > 40.0, "before the fragment: its first");
+        assert!(mean(&of(59145, 31272, 1.001, 9.0)) < 20.0, "after it: its last");
+
+        let picture = of(1433, 57712, 0.0, 0.5);
+        let (w, h) = picture.size();
+        let jpeg = picture.jpeg(160, 0.8).unwrap();
+        assert!(jpeg.starts_with(&[0xff, 0xd8, 0xff]) && jpeg.ends_with(&[0xff, 0xd9]), "a whole JPEG");
+        // Its size, from the start-of-frame marker.
+        let sof = jpeg.windows(2).position(|m| m == [0xff, 0xc0] || m == [0xff, 0xc2]).unwrap();
+        let at = |i: usize| usize::from(jpeg[sof + i]) << 8 | usize::from(jpeg[sof + i + 1]);
+        assert_eq!((at(7), at(5)), (160, (160 * h + w / 2) / w), "scaled down, the same shape");
     }
 
     #[test]
