@@ -5,8 +5,10 @@ them only when their pin moves). avkit depends on none of them. This repository 
 projects, hosts or paths in code, docs or commit messages.
 
 - One job per crate; new self-contained functionality gets its own crate.
-- `unsafe`: the pure crates and those built on the others (`mpegts`, `captions`, `fmp4`, `fmp4-scan`, `fmp4-shrink`) `#![forbid(unsafe_code)]`. FFI to Apple's
-  frameworks lives only in `apple-media` (`vt.rs`, `at.rs`), `metal-deinterlace` and `apple-coreml`.
+- `unsafe`: the pure crates and those built on the others (`mpegts`, `captions`, `fmp4`, `fmp4-scan`, `fmp4-shrink`, `video-compare`) `#![forbid(unsafe_code)]`. FFI to Apple's
+  frameworks lives only in `apple-media` (`vt.rs`, `at.rs`), `metal-deinterlace` and `apple-coreml`, and to Netflix's libvmaf only in `vmaf`.
+- `vmaf` compiles libvmaf from source, so the workspace's checks need Meson, Ninja and `xxd` on the PATH: `uv tool install meson ninja`
+  (into `~/.local/bin`). Only `video-compare` depends on it: keep it out of the crates other projects build.
 - Test fixtures live in each crate's `tests/fixtures`.
 - Before committing: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - Land changes through squash-merged PRs. GitHub checks only the formatting: clippy and the tests need a Mac, and

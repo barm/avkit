@@ -28,6 +28,10 @@ impl PixelBuffer {
     pub fn size(&self) -> (usize, usize) {
         (CVPixelBufferGetWidth(&self.0), CVPixelBufferGetHeight(&self.0))
     }
+    /// Reads the luma plane: `f` gets its bytes, width, height and bytes per row.
+    pub fn luma<R>(&self, f: impl FnOnce(&[u8], usize, usize, usize) -> R) -> anyhow::Result<R> {
+        vt::read_plane(&self.0, 0, f).ok_or_else(|| anyhow!("cannot read the picture's luma"))
+    }
     /// The picture as a JPEG (`quality` 0.0–1.0), scaled down so its longer side is at most `max_side`.
     pub fn jpeg(&self, max_side: u32, quality: f64) -> anyhow::Result<Vec<u8>> {
         vt::jpeg(&self.0, max_side, quality)

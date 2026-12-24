@@ -327,3 +327,30 @@ dependencies = [
  "objc2-foundation",
  "objc2-metal",
 ]
+
+[[package]]
+name = "video-compare"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "apple-media",
+ "fmp4",
+ "fmp4-shrink",
+ "metal-deinterlace",
+ "mpegts",
+ "vmaf",
+]
+
+[[package]]
+name = "vmaf"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "vmaf-head-sys",
+]
+
+[[package]]
+name = "vmaf-head-sys"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "efe6ac72bb84ea796280e198f1d81454f92974e3fb4d57b021fcd9b0ff640615"

@@ -1,0 +1,12 @@
+[package]
+name = "vmaf"
+version = "0.1.0"
+edition = "2024"
+description = "VMAF scores (how close a re-encoded picture looks to its original, 0 to 100) from 8-bit luma planes: a safe wrapper around Netflix's libvmaf, compiled in."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/barm/avkit"
+
+[dependencies]
+anyhow = "1"
+# libvmaf's own source, compiled by its build script: needs Meson and Ninja.
+vmaf-head-sys = "0.2"
