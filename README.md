@@ -15,8 +15,10 @@ Used by [barm/adbreak](https://github.com/barm/adbreak) (commercial-break detect
 | `fmp4-scan` | a fragmented MP4 recording to small grey pictures and mono sound for analysis, and optionally one colour picture a second; one full-size picture at a time (`still`), which `apple-media` writes as a JPEG | macOS |
 | `apple-coreml` | run Core ML models on float32 tensors (load an .mlpackage or .mlmodelc, predict) | macOS |
 | `fmp4-shrink` | a small copy of a recording (360p HEVC, mono AAC) with a byte-range playlist, in hardware | macOS |
+| `vmaf` | how close a re-encoded picture looks to its original, 0 to 100 (Netflix's VMAF, compiled in), from luma planes | any |
+| `video-compare` | VMAF for two whole videos (a broadcast, deinterlaced, or a recording): decodes both and lines their pictures up by time; also a command | macOS |
 
-The pure crates, and those built only on the others (`fmp4-scan`, `fmp4-shrink`), `#![forbid(unsafe_code)]`. In `apple-media`, every framework call Rust can't check is in `vt.rs`
+The pure crates, and those built only on the others (`fmp4-scan`, `fmp4-shrink`, `video-compare`), `#![forbid(unsafe_code)]`. In `apple-media`, every framework call Rust can't check is in `vt.rs`
 or `at.rs` behind a safe API; callbacks never share mutable state with VideoToolbox's threads (`outbox.rs`).
 
 Use one as a git dependency pinned by rev:
@@ -24,6 +26,16 @@ Use one as a git dependency pinned by rev:
 ```toml
 fmp4 = { git = "https://github.com/barm/avkit", rev = "<commit>" }
 ```
+
+## Comparing two videos
+
+```sh
+cargo run --release -p video-compare -- original.ts recording.mp4   # --phone, --4k, --no-gain, --seconds 60
+```
+
+Prints the mean VMAF score, that of the worst hundredth of the pictures, and where the lowest is. Both files must start at
+the same picture. Building `vmaf` compiles Netflix's C library, which needs [Meson](https://mesonbuild.com) and
+[Ninja](https://ninja-build.org) (`uv tool install meson ninja`) and `xxd`; only `video-compare` depends on it.
 
 ## License
 

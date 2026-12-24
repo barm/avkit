@@ -1,0 +1,18 @@
+[package]
+name = "video-compare"
+version = "0.1.0"
+edition = "2024"
+description = "How close a re-encoded video looks to its original: decodes both (a broadcast transport stream, deinterlaced, or a fragmented MP4), lines their pictures up by time and scores them with VMAF. macOS."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/barm/avkit"
+
+[dependencies]
+anyhow = "1"
+apple-media = { path = "../apple-media" }
+fmp4 = { path = "../fmp4" }
+metal-deinterlace = { path = "../metal-deinterlace" }
+mpegts = { path = "../mpegts" }
+vmaf = { path = "../vmaf" }
+
+[dev-dependencies]
+fmp4-shrink = { path = "../fmp4-shrink" }
