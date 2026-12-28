@@ -35,7 +35,7 @@ cargo run --release -p video-compare -- original.ts recording.mp4   # --phone, -
 
 Prints the mean VMAF score, that of the worst hundredth of the pictures, and where the lowest is. Both files must start at
 the same picture. Building `vmaf` compiles Netflix's C library, which needs [Meson](https://mesonbuild.com) and
-[Ninja](https://ninja-build.org) (`uv tool install meson ninja`) and `xxd`; only `video-compare` depends on it.
+[Ninja](https://ninja-build.org) and `xxd` (`nix develop` provides the first two); only `video-compare` depends on it.
 
 ## License
 
